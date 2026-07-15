@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tenant.ecommerce.order.mapper.OrderMapper">
+
+    <resultMap id="BaseResultMap" type="com.tenant.ecommerce.order.entity.Order">
+        <id column="id" property="id"/>
+        <result column="order_no" property="orderNo"/>
+        <result column="user_id" property="userId"/>
+        <result column="total_amount" property="totalAmount"/>
+        <result column="status" property="status"/>
+        <result column="receiver_name" property="receiverName"/>
+        <result column="receiver_phone" property="receiverPhone"/>
+        <result column="receiver_address" property="receiverAddress"/>
+        <result column="remark" property="remark"/>
+        <result column="payment_time" property="paymentTime"/>
+        <result column="ship_time" property="shipTime"/>
+        <result column="complete_time" property="completeTime"/>
+        <result column="cancel_time" property="cancelTime"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="BaseColumns">
+        id, order_no, user_id, total_amount, status, receiver_name, receiver_phone,
+        receiver_address, remark, payment_time, ship_time, complete_time, cancel_time,
+        create_time, update_time
+    </sql>
+
+    <select id="findByOrderNo" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns" />
+        FROM orders
+        WHERE order_no = #{orderNo}
+    </select>
+
+    <select id="findRecentOrders" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns" />
+        FROM orders
+        WHERE create_time >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        ORDER BY create_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findByOrderNos" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns" />
+        FROM orders
+        WHERE order_no IN
+        <foreach collection="orderNos" item="orderNo" open="(" separator="," close=")">
+            #{orderNo}
+        </foreach>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="findPendingPaymentOrdersOlderThan" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns" />
+        FROM orders
+        WHERE status = 0
+          AND create_time &lt; DATE_SUB(NOW(), INTERVAL #{timeoutMinutes} MINUTE)
+        ORDER BY create_time ASC
+        LIMIT 100
+    </select>
+
+    <!-- Lock stock: decrement available_stock, increment locked_stock -->
+    <update id="updateStockLock">
+        UPDATE inventory
+        SET available_stock = available_stock - #{quantity},
+            locked_stock = locked_stock + #{quantity},
+            version = version + 1
+        WHERE product_id = #{productId}
+          AND available_stock >= #{quantity}
+    </update>
+
+    <!-- Release stock: increment available_stock, decrement locked_stock -->
+    <update id="updateStockRelease">
+        UPDATE inventory
+        SET available_stock = available_stock + #{quantity},
+            locked_stock = locked_stock - #{quantity},
+            version = version + 1
+        WHERE product_id = #{productId}
+          AND locked_stock >= #{quantity}
+    </update>
+
+</mapper>

@@ -1,0 +1,1483 @@
+openapi: "3.0.3"
+info:
+  title: "多租户电商平台 — 核心 API 契约"
+  description: |
+    本文件为多租户电商平台核心资源的 OpenAPI 3.0 契约模板。
+
+    ## 约定规范
+
+    ### 1. 租户上下文传递
+    所有业务 API 请求（非平台管理类）必须在 HTTP Header 中传递租户 ID：
+
+    | Header | 必填 | 示例 | 说明 |
+    |--------|------|------|------|
+    | `X-Tenant-Id` | 是 | `T001` | 租户标识，由平台自动生成 |
+    | `Authorization` | 是 | `Bearer <jwt>` | JWT Token，登录后获取 |
+
+    ### 2. 统一分页参数
+
+    | 参数 | 位置 | 类型 | 默认值 | 说明 |
+    |------|------|------|--------|------|
+    | `page` | query | integer | 1 | 页码，从 1 开始 |
+    | `size` | query | integer | 20 | 每页条数，最大值 100 |
+
+    分页响应结构：
+
+    ```json
+    {
+      "code": 200,
+      "message": "Success",
+      "data": {
+        "records": [ ... ],
+        "total": 100,
+        "page": 1,
+        "size": 20,
+        "pages": 5
+      }
+    }
+    ```
+
+    ### 3. 统一响应结构
+
+    ```json
+    {
+      "code": 200,
+      "message": "Success",
+      "data": { ... },
+      "timestamp": 1700000000000
+    }
+    ```
+
+    ### 4. 统一错误码
+
+    | 范围 | code | message | 说明 |
+    |------|------|---------|------|
+    | 成功 | 200 | Success | 请求成功 |
+    | 客户端错误 | 400 | Bad Request | 请求参数错误 |
+    | 未认证 | 401 | Unauthorized | 缺少或无效 Token |
+    | 无权限 | 403 | Forbidden | Token 有效但无操作权限 |
+    | 资源不存在 | 404 | Not Found | 请求资源不存在 |
+    | 租户不存在 | 460 | Tenant Not Found | X-Tenant-Id 对应的租户不存在 |
+    | 租户已停用 | 461 | Tenant Disabled | 租户已被禁用 |
+    | 业务错误 | 4xx | (自定义) | 业务逻辑错误 |
+    | 服务端错误 | 500 | Internal Server Error | 服务内部异常 |
+
+    ### 5. 枚举值规范
+
+    后端存储使用**整型数字状态码**，前端展示使用固定的**文本映射表**，
+    前后端不直接依赖对方定义的枚举值名称。
+
+    参见 [Common Enums](#tag/common-enums) 章节。
+  version: "1.0.0"
+  contact:
+    name: "Platform Team"
+    url: "https://github.com/example/dynamic-tenant"
+
+servers:
+  - url: "http://localhost:8080"
+    description: "Local development (via API Gateway)"
+  - url: "https://api.example.com"
+    description: "Production (via API Gateway)"
+
+tags:
+  - name: tenant
+    description: "租户管理（平台管理员）"
+  - name: product
+    description: "商品管理（商户）"
+  - name: order
+    description: "订单管理（商户/用户）"
+  - name: user
+    description: "用户认证与账户管理"
+  - name: common-enums
+    description: "统一枚举值对照表"
+
+paths:
+  # ==========================================================================
+  # Tenant
+  # ==========================================================================
+  /api/admin/tenants:
+    post:
+      tags: [tenant]
+      summary: "创建租户"
+      description: "平台管理员创建新租户，系统自动完成：建库 → 建表 → 初始化数据 → MQ 广播"
+      operationId: createTenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTenantRequest"
+      responses:
+        "200":
+          description: "创建成功，返回租户信息"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: "Success"
+                  data:
+                    $ref: "#/components/schemas/TenantVO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    get:
+      tags: [tenant]
+      summary: "租户列表（分页）"
+      description: "查询所有租户，支持按名称模糊搜索"
+      operationId: listTenants
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - name: keyword
+          in: query
+          schema:
+            type: string
+          description: "租户名称模糊搜索"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/TenantStatusCode"
+          description: "按状态筛选，不传则查询全部"
+      responses:
+        "200":
+          description: "分页结果"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/PageTenantVO"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/admin/tenants/{tenantId}:
+    get:
+      tags: [tenant]
+      summary: "查询租户详情"
+      operationId: getTenant
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^T\\d+$"
+            example: "T001"
+      responses:
+        "200":
+          description: "租户详情"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/TenantVO"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      tags: [tenant]
+      summary: "更新租户信息"
+      operationId: updateTenant
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^T\\d+$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTenantRequest"
+      responses:
+        "200":
+          description: "更新成功"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/TenantVO"
+
+    delete:
+      tags: [tenant]
+      summary: "删除租户"
+      description: "逻辑删除租户，同时停用所有关联数据源"
+      operationId: deleteTenant
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^T\\d+$"
+      responses:
+        "200":
+          description: "删除成功"
+
+  /api/admin/tenants/{tenantId}/status:
+    put:
+      tags: [tenant]
+      summary: "更新租户状态（启用/停用）"
+      operationId: updateTenantStatus
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^T\\d+$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  $ref: "#/components/schemas/TenantStatusCode"
+      responses:
+        "200":
+          description: "状态更新成功"
+
+  # ==========================================================================
+  # Product
+  # ==========================================================================
+  /api/products:
+    get:
+      tags: [product]
+      summary: "商品列表（分页）"
+      description: "按条件查询商品列表，支持多维度搜索"
+      operationId: listProducts
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - name: keyword
+          in: query
+          schema:
+            type: string
+          description: "商品名称/描述关键词"
+        - name: categoryId
+          in: query
+          schema:
+            type: integer
+          description: "分类 ID"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/ProductStatusCode"
+          description: "商品状态筛选"
+        - name: minPrice
+          in: query
+          schema:
+            type: number
+            format: double
+            minimum: 0
+        - name: maxPrice
+          in: query
+          schema:
+            type: number
+            format: double
+            minimum: 0
+      responses:
+        "200":
+          description: "商品分页列表"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/PageProductVO"
+
+    post:
+      tags: [product]
+      summary: "创建商品"
+      operationId: createProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductRequest"
+      responses:
+        "200":
+          description: "创建成功"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/ProductVO"
+
+  /api/products/{productId}:
+    get:
+      tags: [product]
+      summary: "商品详情"
+      operationId: getProduct
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "商品详情"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/ProductVO"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      tags: [product]
+      summary: "更新商品"
+      operationId: updateProduct
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+      responses:
+        "200":
+          description: "更新成功"
+
+    delete:
+      tags: [product]
+      summary: "删除商品（逻辑删除）"
+      operationId: deleteProduct
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "删除成功"
+
+  /api/products/{productId}/status:
+    put:
+      tags: [product]
+      summary: "更新商品状态（上架/下架/草稿）"
+      operationId: updateProductStatus
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  $ref: "#/components/schemas/ProductStatusCode"
+      responses:
+        "200":
+          description: "状态更新成功"
+
+  /api/categories:
+    get:
+      tags: [product]
+      summary: "全部分类（树形结构）"
+      operationId: listCategories
+      responses:
+        "200":
+          description: "分类树"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CategoryVO"
+
+  /api/inventory/{productId}:
+    get:
+      tags: [product]
+      summary: "库存详情"
+      operationId: getInventory
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "库存信息"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/InventoryVO"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ==========================================================================
+  # Order
+  # ==========================================================================
+  /api/orders:
+    post:
+      tags: [order]
+      summary: "创建订单"
+      description: "用户下单，包含分布式锁防重复扣库存"
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+      responses:
+        "200":
+          description: "创建成功"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/OrderVO"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+    get:
+      tags: [order]
+      summary: "订单列表（分页）"
+      operationId: listOrders
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/OrderStatusCode"
+          description: "订单状态筛选"
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+          description: "下单开始日期 (yyyy-MM-dd)"
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+          description: "下单结束日期 (yyyy-MM-dd)"
+      responses:
+        "200":
+          description: "订单分页列表"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/PageOrderVO"
+
+  /api/orders/{orderId}:
+    get:
+      tags: [order]
+      summary: "订单详情"
+      operationId: getOrder
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "订单详情"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/OrderVO"
+
+  /api/orders/{orderId}/cancel:
+    post:
+      tags: [order]
+      summary: "取消订单"
+      description: "仅 PENDING_PAYMENT(0) 状态的订单可取消"
+      operationId: cancelOrder
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "取消成功，释放库存"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiSuccess"
+
+  /api/orders/{orderId}/pay:
+    post:
+      tags: [order]
+      summary: "支付订单"
+      description: "模拟支付，PENDING_PAYMENT(0) → PAID(1)"
+      operationId: payOrder
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "支付成功"
+
+  /api/orders/{orderId}/refund:
+    post:
+      tags: [order]
+      summary: "申请退款"
+      description: "仅 COMPLETED(3) 状态的订单可申请退款"
+      operationId: refundOrder
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "退款申请已受理"
+
+  # ==========================================================================
+  # User / Auth
+  # ==========================================================================
+  /api/auth/login:
+    post:
+      tags: [user]
+      summary: "用户登录"
+      description: "使用邮箱/用户名+密码登录，返回 JWT Token"
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: "登录成功"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/LoginVO"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/auth/register:
+    post:
+      tags: [user]
+      summary: "用户注册"
+      description: "商户管理员创建用户账号（需平台管理员权限）"
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "200":
+          description: "注册成功"
+
+  /api/auth/refresh:
+    post:
+      tags: [user]
+      summary: "刷新 Token"
+      description: "使用 Refresh Token 获取新的 Access Token"
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  description: "登录时返回的 Refresh Token"
+      responses:
+        "200":
+          description: "Token 刷新成功"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/LoginVO"
+
+  /api/users/me:
+    get:
+      tags: [user]
+      summary: "获取当前用户信息"
+      operationId: getCurrentUser
+      responses:
+        "200":
+          description: "用户详情"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    $ref: "#/components/schemas/UserVO"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    put:
+      tags: [user]
+      summary: "更新个人信息"
+      operationId: updateCurrentUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: "更新成功"
+
+  /api/users/page:
+    get:
+      tags: [user]
+      summary: "用户列表（分页）"
+      operationId: listUsers
+      parameters:
+        - name: pageNum
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, default: 10, maximum: 100 }
+        - name: username
+          in: query
+          schema: { type: string }
+          description: "用户名模糊搜索"
+        - name: phone
+          in: query
+          schema: { type: string }
+          description: "手机号模糊搜索"
+        - name: status
+          in: query
+          schema: { type: integer, enum: [0, 1] }
+          description: "0=DISABLED, 1=ENABLED"
+      responses:
+        "200":
+          description: "用户分页列表"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer, example: 200 }
+                  data: { $ref: "#/components/schemas/PageUserVO" }
+
+  /api/users/{id}/enable:
+    put:
+      tags: [user]
+      summary: "启用用户"
+      operationId: enableUser
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: "启用成功"
+
+  /api/users/{id}/disable:
+    put:
+      tags: [user]
+      summary: "禁用用户"
+      operationId: disableUser
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: "禁用成功"
+
+components:
+  # ==========================================================================
+  # Schemas
+  # ==========================================================================
+  schemas:
+
+    # ----------------------------------------------------
+    # Tenant
+    # ----------------------------------------------------
+    CreateTenantRequest:
+      type: object
+      required: [name, domain]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          example: "测试商户"
+          description: "租户名称"
+        domain:
+          type: string
+          maxLength: 255
+          example: "test.example.com"
+          description: "租户域名"
+        contactName:
+          type: string
+          maxLength: 50
+          example: "张三"
+          description: "联系人姓名"
+        contactPhone:
+          type: string
+          pattern: "^1[3-9]\\d{9}$"
+          example: "13800138000"
+          description: "联系人手机号"
+        status:
+          $ref: "#/components/schemas/TenantStatusCode"
+
+    UpdateTenantRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        contactName:
+          type: string
+          maxLength: 50
+        contactPhone:
+          type: string
+          pattern: "^1[3-9]\\d{9}$"
+
+    TenantVO:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          pattern: "^T\\d+$"
+          example: "T001"
+        name:
+          type: string
+          example: "测试商户"
+        domain:
+          type: string
+          example: "test.example.com"
+        status:
+          $ref: "#/components/schemas/TenantStatusCode"
+        statusDesc:
+          type: string
+          example: "ACTIVE"
+          description: "状态的中文描述，由后端根据 statusCode 映射"
+        contactName:
+          type: string
+          example: "张三"
+        contactPhone:
+          type: string
+          example: "13800138000"
+        createTime:
+          type: string
+          format: date-time
+          example: "2026-07-15T10:00:00"
+
+    TenantStatusCode:
+      type: integer
+      enum: [0, 1]
+      description: "0=DISABLED(已停用), 1=ACTIVE(已启用)"
+      example: 1
+
+    # ----------------------------------------------------
+    # Product
+    # ----------------------------------------------------
+    CreateProductRequest:
+      type: object
+      required: [productName, price, categoryId]
+      properties:
+        productName:
+          type: string
+          maxLength: 200
+          example: "iPhone 15 Pro"
+        description:
+          type: string
+          maxLength: 2000
+        categoryId:
+          type: integer
+          example: 10
+        price:
+          type: number
+          format: double
+          minimum: 0.01
+          example: 8999.00
+        imageUrl:
+          type: string
+          format: uri
+          maxLength: 500
+        tags:
+          type: string
+          maxLength: 500
+          example: "苹果,手机,5G"
+        status:
+          $ref: "#/components/schemas/ProductStatusCode"
+
+    UpdateProductRequest:
+      type: object
+      properties:
+        productName:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        categoryId:
+          type: integer
+        price:
+          type: number
+          format: double
+          minimum: 0.01
+        imageUrl:
+          type: string
+          format: uri
+        tags:
+          type: string
+          maxLength: 500
+
+    ProductVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1001
+        productName:
+          type: string
+          example: "iPhone 15 Pro"
+        description:
+          type: string
+        categoryId:
+          type: integer
+          example: 10
+        categoryName:
+          type: string
+          example: "手机数码"
+          description: "冗余的分类名称，避免前端额外请求"
+        price:
+          type: number
+          format: double
+          example: 8999.00
+        imageUrl:
+          type: string
+        status:
+          $ref: "#/components/schemas/ProductStatusCode"
+        statusDesc:
+          type: string
+          example: "ENABLED"
+        tags:
+          type: string
+        totalStock:
+          type: integer
+          example: 100
+        lockedStock:
+          type: integer
+          example: 0
+        availableStock:
+          type: integer
+          example: 100
+        createTime:
+          type: string
+          format: date-time
+        updateTime:
+          type: string
+          format: date-time
+
+    ProductStatusCode:
+      type: integer
+      enum: [0, 1, 2]
+      description: "0=DRAFT(草稿), 1=ENABLED(已上架), 2=DISABLED(已下架)"
+      example: 1
+
+    CategoryVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 10
+        name:
+          type: string
+          example: "手机数码"
+        parentId:
+          type: integer
+          example: 0
+          description: "父分类 ID，0 表示根节点"
+        sortOrder:
+          type: integer
+          example: 1
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryVO"
+          description: "子分类列表（树形结构）"
+
+    InventoryVO:
+      type: object
+      properties:
+        productId:
+          type: integer
+          example: 1001
+        totalStock:
+          type: integer
+          example: 100
+        lockedStock:
+          type: integer
+          example: 5
+        availableStock:
+          type: integer
+          example: 95
+        version:
+          type: integer
+          example: 3
+          description: "乐观锁版本号"
+
+    # ----------------------------------------------------
+    # Order
+    # ----------------------------------------------------
+    CreateOrderRequest:
+      type: object
+      required: [items, receiverName, receiverPhone, receiverAddress]
+      properties:
+        receiverName:
+          type: string
+          maxLength: 50
+          example: "张三"
+        receiverPhone:
+          type: string
+          pattern: "^1[3-9]\\d{9}$"
+          example: "13800138000"
+        receiverAddress:
+          type: string
+          maxLength: 500
+          example: "北京市朝阳区建国路88号"
+        remark:
+          type: string
+          maxLength: 500
+          example: "请尽快发货"
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [productId, productName, price, quantity]
+            properties:
+              productId:
+                type: integer
+                example: 1001
+              productName:
+                type: string
+                example: "iPhone 15 Pro"
+              productImage:
+                type: string
+                format: uri
+              price:
+                type: number
+                format: double
+                example: 8999.00
+              quantity:
+                type: integer
+                minimum: 1
+                example: 1
+
+    OrderVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        orderNo:
+          type: string
+          example: "2026071412345678"
+          description: "订单号，全局唯一"
+        userId:
+          type: integer
+          example: 12345
+        totalAmount:
+          type: number
+          format: double
+          example: 9197.00
+        statusCode:
+          $ref: "#/components/schemas/OrderStatusCode"
+        statusDesc:
+          type: string
+          example: "PENDING_PAYMENT"
+          description: "状态描述，后端根据 statusCode 映射，前端直接展示"
+        receiverName:
+          type: string
+        receiverPhone:
+          type: string
+        receiverAddress:
+          type: string
+        remark:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItemVO"
+        paymentTime:
+          type: string
+          format: date-time
+          nullable: true
+        shipTime:
+          type: string
+          format: date-time
+          nullable: true
+        completeTime:
+          type: string
+          format: date-time
+          nullable: true
+        createTime:
+          type: string
+          format: date-time
+
+    OrderItemVO:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        price:
+          type: number
+          format: double
+        quantity:
+          type: integer
+        subtotal:
+          type: number
+          format: double
+
+    OrderStatusCode:
+      type: integer
+      enum: [0, 1, 2, 3, 4, 5, 6]
+      description: |
+        订单状态码及状态机流转规则:
+          0=PENDING_PAYMENT(待支付) → 1=PAID(已支付) → 2=SHIPPED(已发货) → 3=COMPLETED(已完成)
+          0=PENDING_PAYMENT(待支付) → 4=CANCELLED(已取消)
+          3=COMPLETED(已完成) → 5=REFUNDING(退款中) → 6=REFUNDED(已退款)
+        WAIT_PAY("待支付")等枚举名仅在前端展示时使用, 后端校验基于状态机规则。
+      example: 0
+
+    # ----------------------------------------------------
+    # User / Auth
+    # ----------------------------------------------------
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: "admin@test.com"
+          description: "邮箱或用户名"
+        password:
+          type: string
+          format: password
+          example: "password123"
+
+    RegisterRequest:
+      type: object
+      required: [username, password, phone]
+      properties:
+        username:
+          type: string
+          minLength: 4
+          maxLength: 50
+          example: "user@example.com"
+        password:
+          type: string
+          minLength: 8
+          maxLength: 100
+          format: password
+        phone:
+          type: string
+          pattern: "^1[3-9]\\d{9}$"
+          example: "13800138000"
+        nickname:
+          type: string
+          maxLength: 50
+          example: "测试用户"
+
+    LoginVO:
+      type: object
+      properties:
+        tokenType:
+          type: string
+          example: "Bearer"
+        accessToken:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIs..."
+          description: "JWT Access Token, 有效期由 jwt.expiration 配置"
+        refreshToken:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIs..."
+          description: "Refresh Token, 有效期 7 天"
+        expiresIn:
+          type: integer
+          example: 86400000
+          description: "Access Token 过期时间（毫秒）"
+        userInfo:
+          $ref: "#/components/schemas/UserVO"
+
+    UserVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        username:
+          type: string
+          example: "admin@test.com"
+        nickname:
+          type: string
+          example: "管理员"
+        phone:
+          type: string
+          example: "13800138000"
+        avatar:
+          type: string
+          format: uri
+        role:
+          type: string
+          example: "MERCHANT_ADMIN"
+          description: "用户角色编码"
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        nickname:
+          type: string
+          maxLength: 50
+        phone:
+          type: string
+          pattern: "^1[3-9]\\d{9}$"
+
+    # ----------------------------------------------------
+    # Common — Pagination
+    # ----------------------------------------------------
+    PageRequest:
+      type: object
+      properties:
+        page:
+          type: integer
+          default: 1
+          minimum: 1
+        size:
+          type: integer
+          default: 20
+          maximum: 100
+
+    PageResponse:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            type: object
+        total:
+          type: integer
+          example: 100
+        page:
+          type: integer
+          example: 1
+        size:
+          type: integer
+          example: 20
+        pages:
+          type: integer
+          example: 5
+
+    PageTenantVO:
+      allOf:
+        - $ref: "#/components/schemas/PageResponse"
+        - type: object
+          properties:
+            records:
+              type: array
+              items:
+                $ref: "#/components/schemas/TenantVO"
+
+    PageProductVO:
+      allOf:
+        - $ref: "#/components/schemas/PageResponse"
+        - type: object
+          properties:
+            records:
+              type: array
+              items:
+                $ref: "#/components/schemas/ProductVO"
+
+    PageOrderVO:
+      allOf:
+        - $ref: "#/components/schemas/PageResponse"
+        - type: object
+          properties:
+            records:
+              type: array
+              items:
+                $ref: "#/components/schemas/OrderVO"
+
+    PageUserVO:
+      allOf:
+        - $ref: "#/components/schemas/PageResponse"
+        - type: object
+          properties:
+            records:
+              type: array
+              items:
+                $ref: "#/components/schemas/UserVO"
+
+    # ----------------------------------------------------
+    # Common — API Response
+    # ----------------------------------------------------
+    ApiSuccess:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 200
+        message:
+          type: string
+          example: "Success"
+        timestamp:
+          type: integer
+          example: 1700000000000
+
+    ApiError:
+      type: object
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+        timestamp:
+          type: integer
+        path:
+          type: string
+          description: "请求路径，方便排查问题"
+
+  # ==========================================================================
+  # Responses
+  # ==========================================================================
+  responses:
+    BadRequest:
+      description: "请求参数错误"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            code: 400
+            message: "参数验证失败: 商品名称不能为空"
+            timestamp: 1700000000000
+            path: "/api/products"
+
+    Unauthorized:
+      description: "未认证 — 缺少或无效 Token"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            code: 401
+            message: "Unauthorized: Token 已过期或无效"
+            timestamp: 1700000000000
+            path: "/api/orders"
+
+    Forbidden:
+      description: "无权限 — Token 有效但无操作权限"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            code: 403
+            message: "Forbidden: 无操作权限"
+            timestamp: 1700000000000
+            path: "/api/admin/tenants"
+
+    NotFound:
+      description: "资源不存在"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            code: 404
+            message: "Not Found: 商品 ID 1001 不存在"
+            timestamp: 1700000000000
+            path: "/api/products/1001"
+
+    TooManyRequests:
+      description: "请求频率超限"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            code: 429
+            message: "Too Many Requests: 请稍后再试"
+            timestamp: 1700000000000
+            path: "/api/orders"
+
+    InternalError:
+      description: "服务端内部错误"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            code: 500
+            message: "Internal Server Error"
+            timestamp: 1700000000000
+            path: "/api/orders"
+
+  # ==========================================================================
+  # Security Schemes
+  # ==========================================================================
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "JWT Token, 登录后获取。格式: Bearer <token>"
+    TenantHeader:
+      type: apiKey
+      in: header
+      name: X-Tenant-Id
+      description: "租户 ID, 所有业务 API 必传"
+
+security:
+  - BearerAuth: []
+  - TenantHeader: []

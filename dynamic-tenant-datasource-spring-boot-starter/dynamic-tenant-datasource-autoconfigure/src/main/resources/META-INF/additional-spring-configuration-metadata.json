@@ -1,0 +1,21 @@
+{
+  "properties": [
+    { "name": "tenant.datasource.enabled", "type": "java.lang.Boolean", "description": "Enable multi-tenant dynamic datasource.", "defaultValue": true },
+    { "name": "tenant.datasource.pool.max-pool-size", "type": "java.lang.Integer", "description": "HikariCP maximum pool size.", "defaultValue": 10 },
+    { "name": "tenant.datasource.pool.min-idle", "type": "java.lang.Integer", "description": "HikariCP minimum idle connections.", "defaultValue": 2 },
+    { "name": "tenant.datasource.pool.connection-timeout-ms", "type": "java.lang.Long", "description": "Maximum time in ms to wait for a connection.", "defaultValue": 30000 },
+    { "name": "tenant.datasource.pool.idle-timeout-ms", "type": "java.lang.Long", "description": "Maximum time in ms a connection can sit idle.", "defaultValue": 600000 },
+    { "name": "tenant.datasource.pool.max-lifetime-ms", "type": "java.lang.Long", "description": "Maximum lifetime in ms of a connection.", "defaultValue": 1800000 },
+    { "name": "tenant.datasource.pool.leak-detection-threshold-ms", "type": "java.lang.Long", "description": "Threshold in ms for connection leak detection.", "defaultValue": 5000 },
+    { "name": "tenant.datasource.pool.validation-query", "type": "java.lang.String", "description": "SQL query to validate connections.", "defaultValue": "SELECT 1" },
+    { "name": "tenant.datasource.pool.auto-commit", "type": "java.lang.Boolean", "description": "Default auto-commit behavior.", "defaultValue": true },
+    { "name": "tenant.datasource.cache.local-enable", "type": "java.lang.Boolean", "description": "Enable local Caffeine cache.", "defaultValue": true },
+    { "name": "tenant.datasource.cache.redis-expire-seconds", "type": "java.lang.Long", "description": "Redis cache TTL in seconds.", "defaultValue": 3600 },
+    { "name": "tenant.datasource.cache.local-max-size", "type": "java.lang.Integer", "description": "Maximum entries in local Caffeine cache.", "defaultValue": 1000 },
+    { "name": "tenant.datasource.cache.local-expire-minutes", "type": "java.lang.Integer", "description": "Local Caffeine cache expiry in minutes.", "defaultValue": 30 },
+    { "name": "tenant.datasource.sync.mq-enable", "type": "java.lang.Boolean", "description": "Enable RabbitMQ cluster sync.", "defaultValue": true },
+    { "name": "tenant.datasource.sync.exchange-name", "type": "java.lang.String", "description": "RabbitMQ exchange name.", "defaultValue": "tenant.ds.sync.exchange" },
+    { "name": "tenant.datasource.sync.routing-key", "type": "java.lang.String", "description": "RabbitMQ routing key.", "defaultValue": "tenant.ds.sync.routing" },
+    { "name": "tenant.datasource.sync.queue-name", "type": "java.lang.String", "description": "RabbitMQ queue name.", "defaultValue": "tenant.ds.sync.queue" }
+  ]
+}

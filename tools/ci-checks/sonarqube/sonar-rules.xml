@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+=============================================================================
+  多租户平台 — SonarQube 自定义规则补充配置
+=============================================================================
+  用途: 补充 SonarQube 内置规则之外的多租户项目特殊检查项
+
+  接入方式:
+    1. 在项目根目录创建 sonar-project.properties:
+       sonar.projectKey=dynamic-tenant
+       sonar.host.url=http://localhost:9000
+       sonar.sourceEncoding=UTF-8
+       sonar.sources=.
+       sonar.java.binaries=.
+
+    2. 将这些规则添加到 SonarQube 质量配置文件中
+
+  规则编号命名: DT-RULE-{NN}
+=============================================================================
+-->
+<rules>
+    <!-- ============================================================== -->
+    <!-- DT-RULE-01: 空 catch 块禁止（对应 Checkstyle EmptyCatchBlock） -->
+    <!-- ============================================================== -->
+    <rule>
+        <key>DT-RULE-01</key>
+        <name>空 catch 块禁止</name>
+        <description>
+            catch 块必须至少记录日志或抛出异常。静默吞异常会导致问题难以追踪。
+            正确:
+                try { ... } catch (Exception e) {
+                    log.error("操作失败, tenantId={}", tenantId, e);
+                    throw new BusinessException("操作失败", e);
+                }
+            错误:
+                try { ... } catch (Exception e) {}
+        </description>
+        <severity>BLOCKER</severity>
+        <type>BUG</type>
+        <tag>multi-tenant,error-handling</tag>
+    </rule>
+
+    <!-- ============================================================== -->
+    <!-- DT-RULE-02: 异步任务未显式传递 tenantId                        -->
+    <!-- ============================================================== -->
+    <rule>
+        <key>DT-RULE-02</key>
+        <name>@Async 方法未显式传递租户上下文</name>
+        <description>
+            异步任务(@Async)、MQ 消费者(@RabbitListener)、定时任务(@Scheduled)
+            中必须显式设置 tenantId，不依赖父线程的 ThreadLocal。
+            方法入口处调用 TenantContext.setTenantId(tenantId)，finally 中调用
+            TenantContext.clear()。
+        </description>
+        <severity>CRITICAL</severity>
+        <type>CODE_SMELL</type>
+        <tag>multi-tenant,async</tag>
+    </rule>
+
+    <!-- ============================================================== -->
+    <!-- DT-RULE-03: MyBatis SQL 注入检测                              -->
+    <!-- ============================================================== -->
+    <rule>
+        <key>DT-RULE-03</key>
+        <name>MyBatis Mapper XML 中的 SQL 注入风险</name>
+        <description>
+            禁止在 MyBatis XML 中使用 ${} 拼接用户输入，应使用 #{} 参数化查询。
+            ${} 仅可用于表名、列名等动态元数据，且必须经过白名单校验。
+        </description>
+        <severity>CRITICAL</severity>
+        <type>VULNERABILITY</type>
+        <tag>sql-injection,multi-tenant</tag>
+    </rule>
+
+    <!-- ============================================================== -->
+    <!-- DT-RULE-04: Redis Key 未使用 TenantKeyHelper                   -->
+    <!-- ============================================================== -->
+    <rule>
+        <key>DT-RULE-04</key>
+        <name>Redis Key 未使用 TenantKeyHelper 导致租户隔离失效</name>
+        <description>
+            所有 Redis 业务缓存 Key 必须通过 TenantKeyHelper.buildRedisKey() 构造，
+            自动添加 {tenantId}: 前缀。禁止手动拼接租户 ID 到 Key 中。
+        </description>
+        <severity>BLOCKER</severity>
+        <type>BUG</type>
+        <tag>multi-tenant,cache</tag>
+    </rule>
+
+    <!-- ============================================================== -->
+    <!-- DT-RULE-05: 硬编码数据库/中间件密码检测                       -->
+    <!-- ============================================================== -->
+    <rule>
+        <key>DT-RULE-05</key>
+        <name>配置文件中的硬编码密码/密钥</name>
+        <description>
+            数据库密码、JWT 密钥、API Key、中间件连接密码必须从环境变量读取
+            (${VAR_NAME})，禁止在配置文件中写死。
+
+            正确: spring.datasource.password: ${DB_PASSWORD}
+            错误: spring.datasource.password: root123456
+        </description>
+        <severity>BLOCKER</severity>
+        <type>VULNERABILITY</type>
+        <tag>security,multi-tenant</tag>
+    </rule>
+
+    <!-- ============================================================== -->
+    <!-- DT-RULE-06: MQ 消息体未携带 tenantId                          -->
+    <!-- ============================================================== -->
+    <rule>
+        <key>DT-RULE-06</key>
+        <name>MQ 消息/事件体未包含 tenantId 字段</name>
+        <description>
+            所有通过 RabbitMQ 发送的消息/事件 DTO 必须包含 tenantId 字段，
+            消费者从消息体中提取租户上下文，而非依赖发送方的 ThreadLocal。
+
+            消息体结构:
+            {
+                "tenantId": "T001",
+                "payload": { ... }
+            }
+        </description>
+        <severity>CRITICAL</severity>
+        <type>BUG</type>
+        <tag>multi-tenant,mq</tag>
+    </rule>
+
+    <!-- ============================================================== -->
+    <!-- DT-RULE-07: ThreadLocal 未在 finally 中清理                   -->
+    <!-- ============================================================== -->
+    <rule>
+        <key>DT-RULE-07</key>
+        <name>TenantContext ThreadLocal 未在 finally 块中清理</name>
+        <description>
+            TenantContext.setTenantId() 的调用必须有对应的 try-finally 清理：
+
+            正确:
+                TenantContext.setTenantId(tenantId);
+                try {
+                    // 业务逻辑
+                } finally {
+                    TenantContext.clear();
+                }
+
+            缺少 clear() 会导致内存泄漏和上下文污染。
+        </description>
+        <severity>BLOCKER</severity>
+        <type>BUG</type>
+        <tag>multi-tenant,memory-leak</tag>
+    </rule>
+
+    <!-- ============================================================== -->
+    <!-- DT-RULE-08: 分布式锁 key 未包含租户 ID                       -->
+    <!-- ============================================================== -->
+    <rule>
+        <key>DT-RULE-08</key>
+        <name>分布式锁 Key 未包含租户 ID</name>
+        <description>
+            分布式锁 RLock 的 Key 必须包含 tenantId（通过 TenantKeyHelper
+            或 LockKeyHelper），避免不同租户间的锁竞争。
+
+            正确: TenantKeyHelper.buildRedisKey("lock:order:create", userId.toString())
+            错误: "order:create:" + userId
+        </description>
+        <severity>CRITICAL</severity>
+        <type>BUG</type>
+        <tag>multi-tenant,lock</tag>
+    </rule>
+</rules>

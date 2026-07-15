@@ -1,0 +1,52 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: tenant-admin-service
+  datasource:
+    url: jdbc:mysql://localhost:3307/tenant_platform?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    publisher-confirm-type: correlated
+    publisher-returns: true
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+tenant:
+  default-admin:
+    enabled: true
+    username-pattern: "admin_{tenantId}"
+    initial-password: "Admin@123456"
+    force-change-password: true
+  datasource:
+    enabled: true
+    sync:
+      mq-enable: true
+  db:
+    host: localhost
+    port: 3307
+    username: root
+    password: root

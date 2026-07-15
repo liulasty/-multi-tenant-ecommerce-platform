@@ -1,0 +1,39 @@
+# Maven
+target/
+*.jar
+*.war
+*.ear
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+*.swp
+*.swo
+*~
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# Logs
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+$RECYCLE.BIN/
+
+# Environment (keep templates only)
+.env
+.env.local
+.env.*.local
+
+# Temp
+*.tmp
+temp/

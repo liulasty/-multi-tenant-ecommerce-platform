@@ -1,0 +1,46 @@
+# 集成测试配置
+# 使用 H2 内存数据库作为回退，完整的 MySQL 测试需启用 Testcontainers
+spring:
+  datasource:
+    url: jdbc:h2:mem:tenant_platform;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:sql/platform-schema.sql
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+  data:
+    redis:
+      # Redis 集成测试需要单独启动 Redis 或 Testcontainers
+      host: ${TEST_REDIS_HOST:localhost}
+      port: ${TEST_REDIS_PORT:6379}
+
+  rabbitmq:
+    # RabbitMQ 集成测试需要单独启动或 Testcontainers
+    host: ${TEST_RABBITMQ_HOST:localhost}
+    port: ${TEST_RABBITMQ_PORT:5672}
+
+# 集成测试环境配置
+tenant:
+  db:
+    host: ${TEST_MYSQL_HOST:localhost}
+    port: ${TEST_MYSQL_PORT:3306}
+    username: ${TEST_MYSQL_USER:root}
+    password: ${TEST_MYSQL_PASSWORD:root}
+  datasource:
+    enabled: true
+
+logging:
+  level:
+    com.tenant: DEBUG
+    org.springframework.jdbc: DEBUG
