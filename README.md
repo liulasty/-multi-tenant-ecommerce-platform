@@ -5,7 +5,7 @@
 [![Spring Boot 3.2](https://img.shields.io/badge/Spring%20Boot-3.2.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-blueviolet.svg)](https://spring.io/projects/spring-cloud)
 [![Maven](https://img.shields.io/badge/Maven-3.8+-orange.svg)](https://maven.apache.org/)
-[![Tests](https://img.shields.io/badge/Tests-33%20passing-success.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-93%20passing-success.svg)]()
 [![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
 ---
@@ -151,7 +151,7 @@ cd frontend/merchant-ui && npm run dev  # 商户后台 (5174)
 - `DataSourceSyncProducer/Consumer` — RabbitMQ 集群数据源同步
 - 条件装配：无 Redis/MQ/ES 环境时自动降级
 
-33 个单元测试覆盖核心功能。
+93 个单元测试覆盖全项目（starter 33 + autoconfigure 5 + product 19 + cart 13 + order 13 + gateway 8 + user 2）。
 
 ---
 

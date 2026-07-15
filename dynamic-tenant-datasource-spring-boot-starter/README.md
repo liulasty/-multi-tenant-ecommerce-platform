@@ -3,7 +3,7 @@
 [![Java 17](https://img.shields.io/badge/Java-17-blue.svg)](https://adoptium.net/)
 [![Spring Boot 3.2](https://img.shields.io/badge/Spring%20Boot-3.2.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Maven](https://img.shields.io/badge/Maven-3.8+-orange.svg)](https://maven.apache.org/)
-[![Tests](https://img.shields.io/badge/Tests-29%20passing-success.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-38%20passing-success.svg)]()
 
 生产级多租户动态数据源 Spring Boot Starter。基于 `AbstractRoutingDataSource` 实现租户感知的连接路由，每个租户独立 HikariCP 连接池，支持多级缓存（Caffeine + Redis）、RabbitMQ 集群同步、Micrometer 监控指标和连接泄漏自动检测。
 
@@ -435,7 +435,7 @@ com/tenant/dynamic/dynamic-tenant-datasource-autoconfigure/1.0.0-SNAPSHOT/
 
 ### 测试套件
 
-项目包含 **29 个通过测试**：
+项目包含 **38 个通过测试**（core 33 + autoconfigure 5）：
 
 | 测试类 | 测试内容 |
 |--------|---------|
@@ -447,6 +447,7 @@ com/tenant/dynamic/dynamic-tenant-datasource-autoconfigure/1.0.0-SNAPSHOT/
 | `TenantIdValidatorTest` | 合法/非法租户 ID，边界情况（null、空、特殊字符、长度限制） |
 | `FullIntegrationTest` | 端到端生命周期（添加租户→写数据→读数据→移除租户），并发多租户访问，默认回退 |
 | `TenantDataSourceAutoConfigurationTest` | Spring 上下文加载，Bean 创建，属性绑定 |
+| `TenantDataSourceDisabledTest` | `tenant.datasource.enabled=false` 时降级为默认单数据源 |
 
 ---
 
