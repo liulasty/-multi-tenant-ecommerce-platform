@@ -37,3 +37,7 @@ $RECYCLE.BIN/
 # Temp
 *.tmp
 temp/
+
+# Debug artifacts (contain real credentials/tokens)
+token.txt
+login_resp.json
