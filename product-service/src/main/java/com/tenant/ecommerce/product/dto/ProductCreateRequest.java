@@ -10,16 +10,16 @@ import java.math.BigDecimal;
 @Data
 public class ProductCreateRequest {
 
-    @NotBlank(message = "Product name is required")
+    @NotBlank(message = "商品名称不能为空")
     private String productName;
 
     private String description;
 
-    @NotNull(message = "Category ID is required")
+    @NotNull(message = "分类 ID 不能为空")
     private Long categoryId;
 
-    @NotNull(message = "Price is required")
-    @Positive(message = "Price must be positive")
+    @NotNull(message = "价格不能为空")
+    @Positive(message = "价格必须为正数")
     private BigDecimal price;
 
     private String imageUrl;

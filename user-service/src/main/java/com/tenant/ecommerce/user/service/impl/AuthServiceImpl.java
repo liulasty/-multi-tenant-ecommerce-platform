@@ -57,13 +57,13 @@ public class AuthServiceImpl implements AuthService {
         User user = userMapper.findByUsername(request.getUsername());
         if (user == null) {
             log.warn("Login failed: user not found - username={}, ip={}", request.getUsername(), clientIp);
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "Invalid username or password");
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "用户名或密码错误");
         }
 
         // Check if user is disabled
         if (user.getStatus() == null || user.getStatus() == 0) {
             log.warn("Login failed: user disabled - username={}, id={}", request.getUsername(), user.getId());
-            throw new BusinessException(ResultCode.FORBIDDEN, "Account is disabled");
+            throw new BusinessException(ResultCode.FORBIDDEN, "账户已被禁用");
         }
 
         // 3. Rate limit check by username (failed attempts)
@@ -74,7 +74,7 @@ public class AuthServiceImpl implements AuthService {
             // Record failed attempt for username-based rate limiting
             recordFailedAttempt(request.getUsername());
             log.warn("Login failed: invalid password - username={}, ip={}", request.getUsername(), clientIp);
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "Invalid username or password");
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "用户名或密码错误");
         }
 
         // Clear failed attempts record on successful login
@@ -108,13 +108,13 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public Claims validateToken(String token) {
         if (token == null || token.isBlank()) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "Token is required");
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "Token 不能为空");
         }
 
         // Parse JWT
         Claims claims = jwtConfig.parseToken(token);
         if (claims == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "Invalid or expired token");
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "Token 无效或已过期");
         }
 
         // Verify token exists in Redis (not revoked)
@@ -123,7 +123,7 @@ public class AuthServiceImpl implements AuthService {
         Object cachedToken = redisTemplate.opsForValue().get(tokenKey);
 
         if (cachedToken == null || !cachedToken.toString().equals(token)) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "Token has been revoked or expired");
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "Token 已失效或已过期");
         }
 
         return claims;

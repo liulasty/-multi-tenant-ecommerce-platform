@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class CartUpdateRequest {
 
-    @NotNull(message = "Quantity is required")
-    @Min(value = 0, message = "Quantity must be 0 or greater")
+    @NotNull(message = "数量不能为空")
+    @Min(value = 0, message = "数量不能小于 0")
     private Integer quantity;
 }

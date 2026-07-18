@@ -6,6 +6,8 @@ import com.tenant.ecommerce.cart.dto.CartAddRequest;
 import com.tenant.ecommerce.cart.dto.CartItemVO;
 import com.tenant.ecommerce.cart.dto.CartSummaryVO;
 import com.tenant.ecommerce.cart.dto.CartUpdateRequest;
+import com.tenant.ecommerce.cart.entity.ProductEntity;
+import com.tenant.ecommerce.cart.mapper.ProductMapper;
 import com.tenant.ecommerce.common.api.ResultCode;
 import com.tenant.ecommerce.common.exception.BusinessException;
 import com.tenant.ecommerce.common.tenant.UserContext;
@@ -40,10 +42,21 @@ class CartServiceImplTest {
     @Mock private HashOperations<String, Object, Object> hashOps;
     @Mock private SetOperations<String, Object> setOps;
     @Mock private BoundHashOperations<String, Object, Object> boundHashOps;
+    @Mock private ProductMapper productMapper;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private CartServiceImpl cartService;
     private MockedStatic<UserContext> userContextMock;
+
+    private ProductEntity createProduct(Long id, String name, BigDecimal price) {
+        ProductEntity p = new ProductEntity();
+        p.setId(id);
+        p.setProductName(name);
+        p.setPrice(price);
+        p.setImageUrl("https://example.com/img.png");
+        p.setStatus(1);
+        return p;
+    }
 
     @BeforeEach
     void setUp() {
@@ -55,7 +68,7 @@ class CartServiceImplTest {
         when(redisTemplate.opsForSet()).thenReturn(setOps);
         when(redisTemplate.boundHashOps(anyString())).thenReturn(boundHashOps);
 
-        cartService = new CartServiceImpl(redisTemplate, objectMapper);
+        cartService = new CartServiceImpl(redisTemplate, objectMapper, productMapper);
     }
 
     @AfterEach
@@ -70,16 +83,20 @@ class CartServiceImplTest {
     void addToCart_NewItem() {
         CartAddRequest request = new CartAddRequest();
         request.setProductId(1001L);
-        request.setProductName("Test Product");
-        request.setProductPrice(BigDecimal.valueOf(29.99));
+        request.setProductName("Fake Name");
+        request.setProductPrice(BigDecimal.valueOf(0.01));
         request.setQuantity(2);
 
+        ProductEntity product = createProduct(1001L, "Real Product", BigDecimal.valueOf(29.99));
+        when(productMapper.selectById(1001L)).thenReturn(product);
         when(hashOps.get(anyString(), eq("1001"))).thenReturn(null);
 
         CartItemVO result = cartService.addToCart(request);
 
+        // Verify authoritative product data is used, not client-provided values
         assertEquals(1001L, result.getProductId());
-        assertEquals("Test Product", result.getProductName());
+        assertEquals("Real Product", result.getProductName());
+        assertEquals(0, BigDecimal.valueOf(29.99).compareTo(result.getProductPrice()));
         assertEquals(2, result.getQuantity());
         assertTrue(result.getSelected());
 
@@ -91,12 +108,13 @@ class CartServiceImplTest {
     void addToCart_ExistingItem_IncrementsQuantity() {
         CartAddRequest request = new CartAddRequest();
         request.setProductId(1001L);
-        request.setProductName("Test Product");
-        request.setProductPrice(BigDecimal.valueOf(29.99));
         request.setQuantity(3);
 
+        ProductEntity product = createProduct(1001L, "Real Product", BigDecimal.valueOf(29.99));
+        when(productMapper.selectById(1001L)).thenReturn(product);
+
         CartItemVO existing = CartItemVO.builder()
-                .productId(1001L).productName("Test Product")
+                .productId(1001L).productName("Real Product")
                 .productPrice(BigDecimal.valueOf(29.99))
                 .quantity(2).selected(true).build();
         String existingJson = serialize(existing);
@@ -105,6 +123,30 @@ class CartServiceImplTest {
         CartItemVO result = cartService.addToCart(request);
 
         assertEquals(5, result.getQuantity()); // 2 + 3
+    }
+
+    @Test
+    void addToCart_ProductNotFound_ThrowsException() {
+        CartAddRequest request = new CartAddRequest();
+        request.setProductId(9999L);
+        request.setQuantity(1);
+
+        when(productMapper.selectById(9999L)).thenReturn(null);
+
+        assertThrows(BusinessException.class, () -> cartService.addToCart(request));
+    }
+
+    @Test
+    void addToCart_ProductDisabled_ThrowsException() {
+        CartAddRequest request = new CartAddRequest();
+        request.setProductId(1001L);
+        request.setQuantity(1);
+
+        ProductEntity product = createProduct(1001L, "Disabled", BigDecimal.TEN);
+        product.setStatus(2); // DISABLED
+        when(productMapper.selectById(1001L)).thenReturn(product);
+
+        assertThrows(BusinessException.class, () -> cartService.addToCart(request));
     }
 
     // ==================== removeFromCart ====================

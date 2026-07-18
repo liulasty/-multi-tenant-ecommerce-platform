@@ -1,9 +1,11 @@
 package com.tenant.ecommerce.admin.service.impl;
 
+import com.tenant.dynamic.ds.cache.caffeine.LocalCacheManager;
 import com.tenant.dynamic.ds.core.router.DynamicDataSource;
 import com.tenant.ecommerce.admin.dto.TenantMonitorVO;
 import com.tenant.ecommerce.admin.entity.TenantMetrics;
 import com.tenant.ecommerce.admin.mapper.TenantMetricsMapper;
+import com.tenant.ecommerce.admin.monitor.QpsTracker;
 import com.tenant.ecommerce.admin.service.TenantMonitorService;
 import com.tenant.ecommerce.common.api.ResultCode;
 import com.tenant.ecommerce.common.exception.BusinessException;
@@ -24,6 +26,8 @@ public class TenantMonitorServiceImpl implements TenantMonitorService {
 
     private final DynamicDataSource dynamicDataSource;
     private final TenantMetricsMapper tenantMetricsMapper;
+    private final LocalCacheManager localCacheManager;
+    private final QpsTracker qpsTracker;
 
     @Override
     public TenantMonitorVO getConnectionPoolStatus(String tenantId) {
@@ -40,12 +44,21 @@ public class TenantMonitorServiceImpl implements TenantMonitorService {
 
         HikariPoolMXBean poolMXBean = hikariDs.getHikariPoolMXBean();
 
+        double cacheHitRate = 0.0;
+        try {
+            cacheHitRate = localCacheManager.getStats().hitRate();
+        } catch (Exception e) {
+            log.debug("Failed to get cache stats for tenant '{}'", tenantId, e);
+        }
+
         return TenantMonitorVO.builder()
                 .tenantId(tenantId)
                 .activeConnections(poolMXBean.getActiveConnections())
                 .idleConnections(poolMXBean.getIdleConnections())
                 .totalConnections(poolMXBean.getTotalConnections())
                 .threadsAwaiting(poolMXBean.getThreadsAwaitingConnection())
+                .qps(qpsTracker.getQps(tenantId))
+                .cacheHitRate(cacheHitRate)
                 .build();
     }
 

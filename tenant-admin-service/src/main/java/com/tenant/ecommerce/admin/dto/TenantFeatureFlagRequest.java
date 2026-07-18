@@ -15,9 +15,9 @@ public class TenantFeatureFlagRequest {
 
     private String tenantId;
 
-    @NotBlank(message = "Feature key must not be blank")
+    @NotBlank(message = "功能开关 key 不能为空")
     private String featureKey;
 
-    @NotNull(message = "Enabled must not be null")
+    @NotNull(message = "开关状态不能为空")
     private Boolean enabled;
 }

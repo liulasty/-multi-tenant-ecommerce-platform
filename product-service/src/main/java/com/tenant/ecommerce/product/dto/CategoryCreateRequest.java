@@ -6,7 +6,7 @@ import lombok.Data;
 @Data
 public class CategoryCreateRequest {
 
-    @NotBlank(message = "Category name is required")
+    @NotBlank(message = "分类名称不能为空")
     private String categoryName;
 
     private Long parentId;

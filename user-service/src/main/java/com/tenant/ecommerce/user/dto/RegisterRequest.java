@@ -7,11 +7,11 @@ import lombok.Data;
 @Data
 public class RegisterRequest {
 
-    @NotBlank(message = "Username is required")
-    @Size(min = 3, max = 64, message = "Username must be between 3 and 64 characters")
+    @NotBlank(message = "用户名不能为空")
+    @Size(min = 3, max = 64, message = "用户名长度 3-64 个字符")
     private String username;
 
-    @NotBlank(message = "Password is required")
+    @NotBlank(message = "密码不能为空")
     @Size(min = 8, max = 128, message = "密码至少 8 位")
     private String password;
 

@@ -23,7 +23,7 @@
     <el-card shadow="never" v-loading="loading">
       <div v-if="cartItems.length === 0" style="text-align: center; padding: 60px 0">
         <el-empty description="购物车是空的" :image-size="120">
-          <el-button type="primary" @click="$router.push('/products')">去选购商品</el-button>
+          <el-button type="primary" @click="$router.push('/shop')">去选购商品</el-button>
         </el-empty>
       </div>
 

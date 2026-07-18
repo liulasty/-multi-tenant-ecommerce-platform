@@ -7,10 +7,10 @@ import lombok.Data;
 @Data
 public class OrderStatusUpdateRequest {
 
-    @NotBlank(message = "Order number is required")
+    @NotBlank(message = "订单号不能为空")
     private String orderNo;
 
-    @NotNull(message = "New status is required")
+    @NotNull(message = "新状态不能为空")
     private Integer newStatus;
 
     private String remark;

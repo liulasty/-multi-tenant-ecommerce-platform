@@ -7,10 +7,10 @@ import lombok.Data;
 @Data
 public class InventoryDeductRequest {
 
-    @NotNull(message = "Product ID is required")
+    @NotNull(message = "商品 ID 不能为空")
     private Long productId;
 
-    @NotNull(message = "Quantity is required")
-    @Min(value = 1, message = "Quantity must be at least 1")
+    @NotNull(message = "数量不能为空")
+    @Min(value = 1, message = "数量至少为 1")
     private Integer quantity;
 }

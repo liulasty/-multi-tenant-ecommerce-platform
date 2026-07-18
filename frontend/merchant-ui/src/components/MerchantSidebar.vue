@@ -16,6 +16,10 @@
         <el-icon><DataAnalysis /></el-icon>
         <span>工作台</span>
       </el-menu-item>
+      <el-menu-item index="/shop">
+        <el-icon><Shop /></el-icon>
+        <span>商品商店</span>
+      </el-menu-item>
       <el-menu-item index="/products">
         <el-icon><Goods /></el-icon>
         <span>商品管理</span>
@@ -47,11 +51,12 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { ShoppingCart, DataAnalysis, Goods, CollectionTag, Coin, List, User } from '@element-plus/icons-vue'
+import { ShoppingCart, DataAnalysis, Goods, CollectionTag, Coin, List, User, Shop } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const activeMenu = computed(() => {
   const path = route.path
+  if (path.startsWith('/shop')) return '/shop'
   if (path.startsWith('/cart')) return '/cart'
   if (path.startsWith('/products')) return '/products'
   if (path.startsWith('/categories')) return '/categories'

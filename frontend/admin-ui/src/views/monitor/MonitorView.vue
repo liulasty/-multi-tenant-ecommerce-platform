@@ -36,6 +36,16 @@
             <el-descriptions-item label="等待连接数">
               <el-tag :type="poolData.waiting > 0 ? 'warning' : 'info'">{{ poolData.waiting }}</el-tag>
             </el-descriptions-item>
+            <el-descriptions-item label="QPS">
+              <el-tag :type="poolData.qps > 100 ? 'danger' : poolData.qps > 50 ? 'warning' : 'success'">
+                {{ poolData.qps != null ? poolData.qps.toFixed(1) : '-' }}
+              </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="缓存命中率">
+              <el-tag :type="poolData.cacheHitRate != null && poolData.cacheHitRate < 0.5 ? 'warning' : 'success'">
+                {{ poolData.cacheHitRate != null ? (poolData.cacheHitRate * 100).toFixed(1) + '%' : '-' }}
+              </el-tag>
+            </el-descriptions-item>
             <el-descriptions-item label="最大连接数">
               <el-tag>{{ poolData.maxActive }}</el-tag>
             </el-descriptions-item>
@@ -123,7 +133,9 @@ const poolData = reactive({
   idle: 0,
   total: 0,
   waiting: 0,
-  maxActive: 10
+  maxActive: 10,
+  qps: null,
+  cacheHitRate: null
 })
 
 const metricsData = ref([])
@@ -150,6 +162,8 @@ async function loadPoolData() {
       poolData.total = data.total ?? 0
       poolData.waiting = data.waiting ?? 0
       poolData.maxActive = data.maxActive ?? data.maxTotal ?? 10
+      poolData.qps = data.qps ?? null
+      poolData.cacheHitRate = data.cacheHitRate ?? null
     }
   } catch {
     // Keep defaults

@@ -61,21 +61,21 @@ public class GlobalErrorHandler implements ErrorWebExceptionHandler {
         } else if (ex instanceof TimeoutException || ex instanceof java.util.concurrent.TimeoutException) {
             httpStatus = HttpStatus.SERVICE_UNAVAILABLE;
             code = 503;
-            message = "Service timed out. Please try again later.";
+            message = "服务超时，请稍后重试";
         } else if (ex instanceof NotFoundException) {
             httpStatus = HttpStatus.NOT_FOUND;
             code = 404;
-            message = "Service not found";
+            message = "服务未找到";
         } else if (ex instanceof IllegalStateException
                 && ex.getMessage() != null
                 && ex.getMessage().contains("RateLimiter")) {
             httpStatus = HttpStatus.TOO_MANY_REQUESTS;
             code = 429;
-            message = "Too many requests. Please try again later.";
+            message = "请求频率过高，请稍后重试";
         } else {
             httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
             code = 500;
-            message = "Internal server error";
+            message = "服务器内部错误";
         }
 
         response.setStatusCode(httpStatus);

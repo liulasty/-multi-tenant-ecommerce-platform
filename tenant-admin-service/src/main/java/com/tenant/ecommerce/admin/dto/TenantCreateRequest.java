@@ -12,12 +12,12 @@ import lombok.NoArgsConstructor;
 @Builder
 public class TenantCreateRequest {
 
-    @NotBlank(message = "Tenant name must not be blank")
+    @NotBlank(message = "租户名称不能为空")
     private String tenantName;
 
-    @NotBlank(message = "Contact name must not be blank")
+    @NotBlank(message = "联系人不能为空")
     private String contactName;
 
-    @NotBlank(message = "Contact phone must not be blank")
+    @NotBlank(message = "联系电话不能为空")
     private String contactPhone;
 }

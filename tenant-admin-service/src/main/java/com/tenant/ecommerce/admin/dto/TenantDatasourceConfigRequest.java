@@ -14,13 +14,13 @@ public class TenantDatasourceConfigRequest {
 
     private String tenantId;
 
-    @NotBlank(message = "Database URL must not be blank")
+    @NotBlank(message = "数据库地址不能为空")
     private String dbUrl;
 
-    @NotBlank(message = "Database username must not be blank")
+    @NotBlank(message = "数据库用户名不能为空")
     private String dbUsername;
 
-    @NotBlank(message = "Database password must not be blank")
+    @NotBlank(message = "数据库密码不能为空")
     private String dbPassword;
 
     private String driverClassName;

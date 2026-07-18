@@ -42,7 +42,9 @@
 | `/actuator/**` | 健康检查 |
 | `/swagger-ui/**` | Swagger 文档 |
 | `/v3/api-docs/**` | OpenAPI 规范 |
-| `/api/admin/**` | 租户管理（内部管理） |
+| `/api/admin/**` | ~~租户管理（内部管理）~~ **注意：JWT 鉴权已启用** |
+
+> 注意：`/api/admin/**` 路由强制校验 JWT，仅平台管理员账号可访问。旧文档标注为免鉴权有误，以代码实现为准。
 
 ---
 
@@ -145,6 +147,7 @@
 | DELETE | `/api/categories/{id}` | 删除分类（检查无商品引用） |
 | GET | `/api/categories/{id}` | 查询分类 |
 | GET | `/api/categories/tree` | 获取全部分类树形结构 |
+| GET | `/api/categories` | 获取扁平分类列表（数组格式，无嵌套） |
 
 ### 库存 / Inventory
 
@@ -155,6 +158,8 @@
 | POST | `/api/inventory/release` | 释放锁定库存 |
 | POST | `/api/inventory/deduct` | 确认扣减库存 |
 | POST | `/api/inventory/{productId}/preload` | 预加载库存到Redis |
+| GET | `/api/inventory/page` | 库存分页列表（支持keyword/productId过滤） |
+| PUT | `/api/inventory/{productId}` | 库存调整（修改总库存/锁定库存/可用库存） |
 
 ---
 
@@ -259,6 +264,7 @@ PENDING(0) → PAID(1) → SHIPPED(2) → COMPLETED(3)
 | POST | `/api/auth/logout` | 登出（Redis失效Token） | 需要 |
 | POST | `/api/auth/refresh` | 刷新Token | 需要 |
 | GET | `/api/auth/validate` | 验证Token有效性 | 需要 |
+| POST | `/api/auth/change-password` | 修改密码（需旧密码+新密码） | 需要 |
 
 **登录请求/响应：**
 ```json
@@ -276,6 +282,8 @@ PENDING(0) → PAID(1) → SHIPPED(2) → COMPLETED(3)
 | GET | `/api/users/{id}` | 查询用户信息 |
 | PUT | `/api/users/{id}` | 更新用户信息 |
 | PUT | `/api/users/{id}/disable` | 禁用用户 |
+| GET | `/api/users/page` | 用户分页列表（支持keyword/status过滤） |
+| PUT | `/api/users/{id}/enable` | 启用用户 |
 
 ---
 

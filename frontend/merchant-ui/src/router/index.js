@@ -6,6 +6,8 @@ import DashboardView from '../views/dashboard/DashboardView.vue'
 import ProductList from '../views/product/ProductList.vue'
 import ProductCreate from '../views/product/ProductCreate.vue'
 import ProductEdit from '../views/product/ProductEdit.vue'
+import ProductShop from '../views/product/ProductShop.vue'
+import ProductDetail from '../views/product/ProductDetail.vue'
 import CartView from '../views/cart/CartView.vue'
 import CategoryManagement from '../views/category/CategoryManagement.vue'
 import InventoryView from '../views/inventory/InventoryView.vue'
@@ -30,6 +32,16 @@ const routes = [
         path: 'dashboard',
         name: 'Dashboard',
         component: DashboardView
+      },
+      {
+        path: 'shop',
+        name: 'ProductShop',
+        component: ProductShop
+      },
+      {
+        path: 'shop/products/:id',
+        name: 'ProductDetail',
+        component: ProductDetail
       },
       {
         path: 'products',

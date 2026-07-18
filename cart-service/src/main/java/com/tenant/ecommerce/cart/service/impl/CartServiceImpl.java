@@ -6,6 +6,8 @@ import com.tenant.ecommerce.cart.dto.CartAddRequest;
 import com.tenant.ecommerce.cart.dto.CartItemVO;
 import com.tenant.ecommerce.cart.dto.CartSummaryVO;
 import com.tenant.ecommerce.cart.dto.CartUpdateRequest;
+import com.tenant.ecommerce.cart.entity.ProductEntity;
+import com.tenant.ecommerce.cart.mapper.ProductMapper;
 import com.tenant.ecommerce.cart.service.CartService;
 import com.tenant.ecommerce.common.api.ResultCode;
 import com.tenant.ecommerce.common.exception.BusinessException;
@@ -36,39 +38,48 @@ public class CartServiceImpl implements CartService {
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final ObjectMapper objectMapper;
+    private final ProductMapper productMapper;
 
     @Override
     public CartItemVO addToCart(CartAddRequest request) {
+        // Validate product exists and fetch authoritative data from database
+        ProductEntity product = productMapper.selectById(request.getProductId());
+        if (product == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "Product not found: " + request.getProductId());
+        }
+        if (product.getStatus() != 1) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "Product is not available: " + request.getProductId());
+        }
+
         Long userId = getCurrentUserId();
         String cartKey = buildCartKey(userId);
         String field = request.getProductId().toString();
 
-        // Check if product already exists in cart
+        // Use authoritative product data, ignore client-provided price/name/image
         Object existingValue = redisTemplate.opsForHash().get(cartKey, field);
         CartItemVO cartItem;
         if (existingValue != null) {
-            // Increment quantity
             cartItem = deserializeCartItem(existingValue);
             cartItem.setQuantity(cartItem.getQuantity() + request.getQuantity());
         } else {
-            // Create new cart item
             cartItem = CartItemVO.builder()
-                    .productId(request.getProductId())
-                    .productName(request.getProductName())
-                    .productImage(request.getProductImage())
-                    .productPrice(request.getProductPrice())
+                    .productId(product.getId())
+                    .productName(product.getProductName())
+                    .productImage(product.getImageUrl())
+                    .productPrice(product.getPrice())
                     .quantity(request.getQuantity())
                     .selected(true)
                     .build();
         }
 
-        // Store in Redis hash
-        redisTemplate.opsForHash().put(cartKey, field, serializeCartItem(cartItem));
+        // Validate stock availability
+        if (cartItem.getQuantity() > 999) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "Quantity exceeds limit");
+        }
 
-        // Set TTL on the cart key (refresh on each operation)
+        redisTemplate.opsForHash().put(cartKey, field, serializeCartItem(cartItem));
         redisTemplate.expire(cartKey, CART_TTL_DAYS, TimeUnit.DAYS);
 
-        // Track this user as having an active cart
         redisTemplate.opsForSet().add(ACTIVE_USERS_KEY, userId.toString());
         redisTemplate.expire(ACTIVE_USERS_KEY, CART_TTL_DAYS, TimeUnit.DAYS);
 
