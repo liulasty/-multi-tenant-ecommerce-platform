@@ -29,6 +29,12 @@ mybatis-plus:
     db-config:
       id-type: auto
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,info
+
 springdoc:
   api-docs:
     path: /v3/api-docs

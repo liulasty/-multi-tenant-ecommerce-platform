@@ -1,5 +1,6 @@
 package com.tenant.dynamic.ds.util;
 
+import com.tenant.dynamic.ds.spi.DefaultDialectAdapter;
 import java.util.Objects;
 
 public class DatasourceConfig {
@@ -21,16 +22,20 @@ public class DatasourceConfig {
         this.url = url;
         this.username = username;
         this.password = password;
-        this.driverClassName = DatabaseType.fromUrl(url).getDriverClassName();
+        this.driverClassName = DefaultDialectAdapter.resolveDriverClassName(url);
     }
 
     public String getTenantId() { return tenantId; }
     public void setTenantId(String tenantId) { this.tenantId = tenantId; }
     public String getUrl() { return url; }
+    /**
+     * @deprecated Phase1 SPI 重构过渡逻辑，Phase2 移除自动推断，统一由 DataSourceFactory SPI 实现完成 URL 解析。
+     */
+    @Deprecated
     public void setUrl(String url) {
         this.url = url;
         if (url != null && driverClassName == null) {
-            this.driverClassName = DatabaseType.fromUrl(url).getDriverClassName();
+            this.driverClassName = DefaultDialectAdapter.resolveDriverClassName(url);
         }
     }
     public String getUsername() { return username; }

@@ -5,6 +5,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
+/**
+ * @deprecated Phase1 SPI 重构过渡类，Phase2 完全移除，请使用 {@link com.tenant.dynamic.ds.spi.SyncProvider} SPI 接口替代
+ */
+@Deprecated
 public class DataSourceSyncProducer {
 
     private static final Logger log = LoggerFactory.getLogger(DataSourceSyncProducer.class);

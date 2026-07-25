@@ -7,6 +7,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * @deprecated Phase1 Caffeine 已移除，本地缓存不再维护。Phase2 删除本类。
+ */
+@Deprecated
 public class LocalCacheManager {
 
     private static final Logger log = LoggerFactory.getLogger(LocalCacheManager.class);

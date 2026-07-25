@@ -2,6 +2,7 @@ package com.tenant.dynamic.ds.core.pool;
 
 import com.tenant.dynamic.ds.auto.properties.DatasourcePoolProperties;
 import com.tenant.dynamic.ds.exception.DataSourceConnectException;
+import com.tenant.dynamic.ds.spi.DefaultDialectAdapter;
 import com.tenant.dynamic.ds.util.DatasourceConfig;
 import com.tenant.dynamic.ds.util.DatabaseType;
 import com.zaxxer.hikari.HikariConfig;
@@ -12,6 +13,10 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.Statement;
 
+/**
+ * @deprecated Phase1 SPI 重构过渡类，Phase2 完全移除，请使用 {@link com.tenant.dynamic.ds.pool.HikariDataSourceFactory} 替代
+ */
+@Deprecated
 public class DataSourceFactory {
 
     private static final Logger log = LoggerFactory.getLogger(DataSourceFactory.class);

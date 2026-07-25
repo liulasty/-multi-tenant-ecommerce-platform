@@ -1,0 +1,23 @@
+server:
+  port: 0
+
+spring:
+  application:
+    name: demo-custom-spi
+  # 禁用自动数据源配置（不需要真实数据库）
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+  main:
+    web-application-type: servlet
+
+tenant:
+  datasource:
+    enabled: true
+    sync:
+      mq-enable: false
+  db:
+    host: localhost
+    port: 3307
+    username: root
+    password: root

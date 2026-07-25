@@ -2,8 +2,12 @@ package com.tenant.dynamic.ds.test;
 
 import com.tenant.dynamic.ds.auto.properties.DatasourcePoolProperties;
 import com.tenant.dynamic.ds.core.context.TenantContext;
-import com.tenant.dynamic.ds.core.pool.DataSourceFactory;
 import com.tenant.dynamic.ds.core.router.DynamicDataSource;
+import com.tenant.dynamic.ds.pool.HikariDataSourceFactory;
+import com.tenant.dynamic.ds.spi.DefaultDialectAdapter;
+import com.tenant.dynamic.ds.spi.DefaultTenantRoutingStrategy;
+import com.tenant.dynamic.ds.spi.DialectAdapter;
+import com.tenant.dynamic.ds.spi.RoutingStrategy;
 import com.tenant.dynamic.ds.util.DatasourceConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,14 +31,16 @@ class FullIntegrationTest {
         DatasourcePoolProperties poolProps = new DatasourcePoolProperties();
         poolProps.setMaxPoolSize(5);
         poolProps.setLeakDetectionThresholdMs(30000);
-        DataSourceFactory factory = new DataSourceFactory(poolProps);
+        DialectAdapter dialectAdapter = new DefaultDialectAdapter();
+        HikariDataSourceFactory factory = new HikariDataSourceFactory(poolProps, dialectAdapter);
+        RoutingStrategy routingStrategy = new DefaultTenantRoutingStrategy();
 
         DriverManagerDataSource defaultDs = new DriverManagerDataSource();
         defaultDs.setUrl("jdbc:h2:mem:intdefault;DB_CLOSE_DELAY=-1");
         defaultDs.setUsername("sa");
         defaultDs.setPassword("");
 
-        dynamicDataSource = new DynamicDataSource(defaultDs, factory);
+        dynamicDataSource = new DynamicDataSource(defaultDs, factory, routingStrategy);
     }
 
     @AfterEach

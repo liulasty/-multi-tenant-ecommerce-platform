@@ -1,1 +1,2 @@
 com.tenant.dynamic.ds.auto.config.TenantDataSourceAutoConfiguration
+com.tenant.dynamic.ds.auto.config.SpiAutoConfiguration

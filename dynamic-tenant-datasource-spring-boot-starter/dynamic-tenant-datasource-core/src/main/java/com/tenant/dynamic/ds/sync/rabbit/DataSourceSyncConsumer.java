@@ -9,6 +9,10 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * @deprecated Phase1 SPI 重构过渡类，Phase2 完全移除，请使用 {@link com.tenant.dynamic.ds.spi.SyncProvider} SPI 接口替代
+ */
+@Deprecated
 public class DataSourceSyncConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(DataSourceSyncConsumer.class);

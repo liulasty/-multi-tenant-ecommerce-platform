@@ -1,11 +1,16 @@
 package com.tenant.dynamic.ds.core.router;
 
 import com.tenant.dynamic.ds.core.context.TenantContext;
-import com.tenant.dynamic.ds.core.pool.DataSourceFactory;
+import com.tenant.dynamic.ds.spi.DatasourceCache;
+import com.tenant.dynamic.ds.spi.DataSourceFactory;
+import com.tenant.dynamic.ds.spi.RoutingStrategy;
+import com.tenant.dynamic.ds.spi.SyncProvider;
+import com.tenant.dynamic.ds.sync.model.DataSourceSyncMsg;
 import com.tenant.dynamic.ds.util.DatasourceConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
+
 import javax.sql.DataSource;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,29 +23,58 @@ public class DynamicDataSource extends AbstractRoutingDataSource {
     private final Map<String, DataSource> dataSourceMap = new ConcurrentHashMap<>();
     private final ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock();
     private final DataSourceFactory dataSourceFactory;
+    private final RoutingStrategy routingStrategy;
     private final DataSource defaultDataSource;
 
-    public DynamicDataSource(DataSource defaultDataSource, DataSourceFactory dataSourceFactory) {
+    private SyncProvider syncProvider;
+    private DatasourceCache datasourceCache;
+
+    public DynamicDataSource(DataSource defaultDataSource,
+                             DataSourceFactory dataSourceFactory,
+                             RoutingStrategy routingStrategy) {
         this.defaultDataSource = defaultDataSource;
         this.dataSourceFactory = dataSourceFactory;
+        this.routingStrategy = routingStrategy;
         super.setDefaultTargetDataSource(defaultDataSource);
         super.setTargetDataSources(new ConcurrentHashMap<>());
     }
 
+    public void setSyncProvider(SyncProvider syncProvider) {
+        this.syncProvider = syncProvider;
+        if (syncProvider != null) {
+            syncProvider.registerHandler(this::handleSyncMessage);
+        }
+    }
+
+    public void setDatasourceCache(DatasourceCache datasourceCache) {
+        this.datasourceCache = datasourceCache;
+    }
+
     @Override
     protected Object determineCurrentLookupKey() {
-        return TenantContext.getTenantId();
+        return routingStrategy.determineLookupKey(TenantContext.getTenantId(), dataSourceMap);
     }
 
     @Override
     public DataSource determineTargetDataSource() {
         String tenantId = TenantContext.getTenantId();
-        if (tenantId == null || tenantId.isBlank()) {
+        String lookupKey = routingStrategy.determineLookupKey(tenantId, dataSourceMap);
+        if (lookupKey == null) {
+            log.warn("No datasource found for tenant '{}', falling back to default", tenantId);
             return defaultDataSource;
         }
-        DataSource ds = getDataSource(tenantId);
+        DataSource ds = dataSourceMap.get(lookupKey);
         if (ds == null) {
-            log.warn("No datasource found for tenant '{}', falling back to default", tenantId);
+            try {
+                DatasourceConfig cached = (datasourceCache != null) ? datasourceCache.get(tenantId) : null;
+                if (cached != null) {
+                    ds = addDataSourceFromCache(tenantId, cached);
+                }
+            } catch (Exception e) {
+                log.warn("Failed to read datasource cache for tenant '{}': {}", tenantId, e.getMessage());
+            }
+        }
+        if (ds == null) {
             return defaultDataSource;
         }
         return ds;
@@ -60,11 +94,22 @@ public class DynamicDataSource extends AbstractRoutingDataSource {
     public void addDataSource(String tenantId, DatasourceConfig config) {
         rwLock.writeLock().lock();
         try {
-            DataSource newDs = dataSourceFactory.createDataSource(config);
+            if (datasourceCache != null) {
+                try {
+                    datasourceCache.put(config);
+                } catch (Exception e) {
+                    log.warn("Failed to cache datasource config for tenant '{}': {}", tenantId, e.getMessage());
+                }
+            }
+            DataSource newDs = dataSourceFactory.create(config);
             dataSourceMap.put(tenantId, newDs);
             super.setTargetDataSources(new ConcurrentHashMap<>(dataSourceMap));
             super.afterPropertiesSet();
             log.info("Added datasource for tenant '{}'", tenantId);
+
+            if (syncProvider != null) {
+                syncProvider.broadcast(new DataSourceSyncMsg(DataSourceSyncMsg.Operation.ADD, tenantId, config));
+            }
         } finally {
             rwLock.writeLock().unlock();
         }
@@ -75,9 +120,24 @@ public class DynamicDataSource extends AbstractRoutingDataSource {
         try {
             DataSource removed = dataSourceMap.remove(tenantId);
             if (removed != null) {
+                dataSourceFactory.destroy(removed);
                 super.setTargetDataSources(new ConcurrentHashMap<>(dataSourceMap));
                 super.afterPropertiesSet();
                 log.info("Removed datasource for tenant '{}'", tenantId);
+            }
+            if (datasourceCache != null) {
+                try {
+                    datasourceCache.evict(tenantId);
+                } catch (Exception e) {
+                    log.warn("Failed to evict cache for tenant '{}': {}", tenantId, e.getMessage());
+                }
+            }
+            if (syncProvider != null) {
+                try {
+                    syncProvider.broadcast(new DataSourceSyncMsg(DataSourceSyncMsg.Operation.DELETE, tenantId, null));
+                } catch (Exception e) {
+                    log.warn("Failed to broadcast delete sync for tenant '{}': {}", tenantId, e.getMessage());
+                }
             }
         } finally {
             rwLock.writeLock().unlock();
@@ -98,6 +158,65 @@ public class DynamicDataSource extends AbstractRoutingDataSource {
             return Map.copyOf(dataSourceMap);
         } finally {
             rwLock.readLock().unlock();
+        }
+    }
+
+    private DataSource addDataSourceFromCache(String tenantId, DatasourceConfig config) {
+        rwLock.writeLock().lock();
+        try {
+            DataSource existing = dataSourceMap.get(tenantId);
+            if (existing != null) return existing;
+            DataSource newDs = dataSourceFactory.create(config);
+            dataSourceMap.put(tenantId, newDs);
+            super.setTargetDataSources(new ConcurrentHashMap<>(dataSourceMap));
+            super.afterPropertiesSet();
+            log.info("Restored datasource for tenant '{}' from cache", tenantId);
+            return newDs;
+        } finally {
+            rwLock.writeLock().unlock();
+        }
+    }
+
+    private void handleSyncMessage(DataSourceSyncMsg message) {
+        switch (message.getOperation()) {
+            case ADD, UPDATE -> {
+                if (message.getDatasourceConfig() != null) {
+                    rwLock.writeLock().lock();
+                    try {
+                        if (!dataSourceMap.containsKey(message.getTenantId())) {
+                            DataSource newDs = dataSourceFactory.create(message.getDatasourceConfig());
+                            dataSourceMap.put(message.getTenantId(), newDs);
+                            super.setTargetDataSources(new ConcurrentHashMap<>(dataSourceMap));
+                            super.afterPropertiesSet();
+                            log.info("Synced added datasource for tenant '{}'", message.getTenantId());
+                        } else {
+                            log.info("Duplicate sync message ignored for tenant '{}'", message.getTenantId());
+                        }
+                        if (datasourceCache != null) {
+                            datasourceCache.put(message.getDatasourceConfig());
+                        }
+                    } finally {
+                        rwLock.writeLock().unlock();
+                    }
+                }
+            }
+            case DELETE -> {
+                rwLock.writeLock().lock();
+                try {
+                    DataSource removed = dataSourceMap.remove(message.getTenantId());
+                    if (removed != null) {
+                        dataSourceFactory.destroy(removed);
+                        super.setTargetDataSources(new ConcurrentHashMap<>(dataSourceMap));
+                        super.afterPropertiesSet();
+                        log.info("Synced removed datasource for tenant '{}'", message.getTenantId());
+                    }
+                    if (datasourceCache != null) {
+                        datasourceCache.evict(message.getTenantId());
+                    }
+                } finally {
+                    rwLock.writeLock().unlock();
+                }
+            }
         }
     }
 }

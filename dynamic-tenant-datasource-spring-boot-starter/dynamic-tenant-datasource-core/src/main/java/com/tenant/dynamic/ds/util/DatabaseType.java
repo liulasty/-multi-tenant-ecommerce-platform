@@ -1,5 +1,9 @@
 package com.tenant.dynamic.ds.util;
 
+/**
+ * @deprecated Phase1 SPI 重构过渡类，Phase2 完全移除，请使用 {@link com.tenant.dynamic.ds.spi.DialectAdapter} SPI 接口替代
+ */
+@Deprecated
 public enum DatabaseType {
     MYSQL("com.mysql.cj.jdbc.Driver"),
     ORACLE("oracle.jdbc.OracleDriver"),

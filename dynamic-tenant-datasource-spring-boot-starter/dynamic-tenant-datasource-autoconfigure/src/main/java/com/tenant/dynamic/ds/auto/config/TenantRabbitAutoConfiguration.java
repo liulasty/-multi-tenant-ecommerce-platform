@@ -2,10 +2,6 @@ package com.tenant.dynamic.ds.auto.config;
 
 import com.tenant.dynamic.ds.auto.condition.ConditionalOnTenantDatasource;
 import com.tenant.dynamic.ds.auto.properties.SyncProperties;
-import com.tenant.dynamic.ds.cache.DatasourceCacheManager;
-import com.tenant.dynamic.ds.core.router.DynamicDataSource;
-import com.tenant.dynamic.ds.sync.rabbit.DataSourceSyncConsumer;
-import com.tenant.dynamic.ds.sync.rabbit.DataSourceSyncProducer;
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
@@ -46,18 +42,4 @@ public class TenantRabbitAutoConfiguration {
             .with(syncProperties.getRoutingKey());
     }
 
-    @Bean
-    @ConditionalOnMissingBean
-    public DataSourceSyncProducer dataSourceSyncProducer(
-            RabbitTemplate rabbitTemplate, SyncProperties syncProperties) {
-        return new DataSourceSyncProducer(
-            rabbitTemplate, syncProperties.getExchangeName(), syncProperties.getRoutingKey());
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    public DataSourceSyncConsumer dataSourceSyncConsumer(
-            DynamicDataSource dynamicDataSource, DatasourceCacheManager cacheManager) {
-        return new DataSourceSyncConsumer(dynamicDataSource, cacheManager);
-    }
 }

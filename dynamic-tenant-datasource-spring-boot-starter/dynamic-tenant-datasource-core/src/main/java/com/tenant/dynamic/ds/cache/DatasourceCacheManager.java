@@ -6,6 +6,10 @@ import com.tenant.dynamic.ds.util.DatasourceConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * @deprecated Phase1 SPI 重构过渡类，Phase2 完全移除，请使用 {@link com.tenant.dynamic.ds.spi.DatasourceCache} SPI 接口替代
+ */
+@Deprecated
 public class DatasourceCacheManager {
 
     private static final Logger log = LoggerFactory.getLogger(DatasourceCacheManager.class);

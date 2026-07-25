@@ -5,11 +5,15 @@ import com.tenant.dynamic.ds.auto.properties.CacheProperties;
 import com.tenant.dynamic.ds.auto.properties.DatasourcePoolProperties;
 import com.tenant.dynamic.ds.auto.properties.SyncProperties;
 import com.tenant.dynamic.ds.auto.properties.TenantDatasourceProperties;
-import com.tenant.dynamic.ds.core.pool.DataSourceFactory;
 import com.tenant.dynamic.ds.core.router.DynamicDataSource;
 import com.tenant.dynamic.ds.monitor.leak.ConnectionLeakDetector;
 import com.tenant.dynamic.ds.monitor.metric.DatasourceMetricsCollector;
+import com.tenant.dynamic.ds.spi.DatasourceCache;
+import com.tenant.dynamic.ds.spi.DataSourceFactory;
+import com.tenant.dynamic.ds.spi.RoutingStrategy;
+import com.tenant.dynamic.ds.spi.SyncProvider;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -37,20 +41,20 @@ public class TenantDataSourceAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public DataSourceFactory dataSourceFactory(DatasourcePoolProperties poolProperties) {
-        return new DataSourceFactory(poolProperties);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
     public DynamicDataSource dynamicDataSource(DataSourceProperties dataSourceProperties,
-                                                 DataSourceFactory dataSourceFactory) {
+                                                 DataSourceFactory dataSourceFactory,
+                                                 RoutingStrategy routingStrategy,
+                                                 @Autowired(required = false) SyncProvider syncProvider,
+                                                 @Autowired(required = false) DatasourceCache datasourceCache) {
         DriverManagerDataSource defaultDs = new DriverManagerDataSource();
         defaultDs.setUrl(dataSourceProperties.getUrl());
         defaultDs.setUsername(dataSourceProperties.getUsername());
         defaultDs.setPassword(dataSourceProperties.getPassword());
         defaultDs.setDriverClassName(dataSourceProperties.getDriverClassName());
-        return new DynamicDataSource(defaultDs, dataSourceFactory);
+        DynamicDataSource ds = new DynamicDataSource(defaultDs, dataSourceFactory, routingStrategy);
+        ds.setSyncProvider(syncProvider);
+        ds.setDatasourceCache(datasourceCache);
+        return ds;
     }
 
     @Bean

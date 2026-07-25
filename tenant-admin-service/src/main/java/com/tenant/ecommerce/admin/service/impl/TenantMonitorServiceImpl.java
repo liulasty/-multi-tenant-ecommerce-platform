@@ -1,6 +1,5 @@
 package com.tenant.ecommerce.admin.service.impl;
 
-import com.tenant.dynamic.ds.cache.caffeine.LocalCacheManager;
 import com.tenant.dynamic.ds.core.router.DynamicDataSource;
 import com.tenant.ecommerce.admin.dto.TenantMonitorVO;
 import com.tenant.ecommerce.admin.entity.TenantMetrics;
@@ -26,7 +25,6 @@ public class TenantMonitorServiceImpl implements TenantMonitorService {
 
     private final DynamicDataSource dynamicDataSource;
     private final TenantMetricsMapper tenantMetricsMapper;
-    private final LocalCacheManager localCacheManager;
     private final QpsTracker qpsTracker;
 
     @Override
@@ -45,11 +43,6 @@ public class TenantMonitorServiceImpl implements TenantMonitorService {
         HikariPoolMXBean poolMXBean = hikariDs.getHikariPoolMXBean();
 
         double cacheHitRate = 0.0;
-        try {
-            cacheHitRate = localCacheManager.getStats().hitRate();
-        } catch (Exception e) {
-            log.debug("Failed to get cache stats for tenant '{}'", tenantId, e);
-        }
 
         return TenantMonitorVO.builder()
                 .tenantId(tenantId)
