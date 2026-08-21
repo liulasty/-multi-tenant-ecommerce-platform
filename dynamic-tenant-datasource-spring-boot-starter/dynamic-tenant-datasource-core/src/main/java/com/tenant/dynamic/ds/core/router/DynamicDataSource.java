@@ -58,25 +58,39 @@ public class DynamicDataSource extends AbstractRoutingDataSource {
     @Override
     public DataSource determineTargetDataSource() {
         String tenantId = TenantContext.getTenantId();
+
+        // Resolve the lookup key via the configured routing strategy.
         String lookupKey = routingStrategy.determineLookupKey(tenantId, dataSourceMap);
+
+        // If the tenant datasource is not registered yet, restore it from cache before
+        // falling back to the default (platform) datasource. Without this, every request
+        // for a registered-but-not-yet-loaded tenant silently hits the platform DB, so
+        // list vs detail requests can land on different databases (intermittent 404s).
+        if (lookupKey == null && tenantId != null && !tenantId.isBlank()) {
+            try {
+                DatasourceConfig cached = (datasourceCache != null) ? datasourceCache.get(tenantId) : null;
+                if (cached != null) {
+                    DataSource restored = addDataSourceFromCache(tenantId, cached);
+                    if (restored != null) {
+                        lookupKey = routingStrategy.determineLookupKey(tenantId, dataSourceMap);
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Failed to restore datasource for tenant '{}' from cache: {}", tenantId, e.getMessage());
+            }
+        }
+
         if (lookupKey == null) {
             log.warn("No datasource found for tenant '{}', falling back to default", tenantId);
             return defaultDataSource;
         }
+
         DataSource ds = dataSourceMap.get(lookupKey);
         if (ds == null) {
-            try {
-                DatasourceConfig cached = (datasourceCache != null) ? datasourceCache.get(tenantId) : null;
-                if (cached != null) {
-                    ds = addDataSourceFromCache(tenantId, cached);
-                }
-            } catch (Exception e) {
-                log.warn("Failed to read datasource cache for tenant '{}': {}", tenantId, e.getMessage());
-            }
-        }
-        if (ds == null) {
+            log.debug("Routing tenant '{}' -> DEFAULT (lookupKey={})", tenantId, lookupKey);
             return defaultDataSource;
         }
+        log.debug("Routing tenant '{}' -> lookupKey '{}'", tenantId, lookupKey);
         return ds;
     }
 
@@ -109,6 +123,35 @@ public class DynamicDataSource extends AbstractRoutingDataSource {
 
             if (syncProvider != null) {
                 syncProvider.broadcast(new DataSourceSyncMsg(DataSourceSyncMsg.Operation.ADD, tenantId, config));
+            }
+        } finally {
+            rwLock.writeLock().unlock();
+        }
+    }
+
+    /**
+     * Register a tenant datasource without broadcasting a sync message.
+     * Used for eager startup loading, where broadcasting for every pre-existing
+     * tenant would cause a message storm across all service instances.
+     */
+    public void registerDataSource(String tenantId, DatasourceConfig config) {
+        rwLock.writeLock().lock();
+        try {
+            if (dataSourceMap.containsKey(tenantId)) {
+                return;
+            }
+            DataSource newDs = dataSourceFactory.create(config);
+            dataSourceMap.put(tenantId, newDs);
+            super.setTargetDataSources(new ConcurrentHashMap<>(dataSourceMap));
+            super.afterPropertiesSet();
+            log.info("Registered datasource for tenant '{}'", tenantId);
+
+            if (datasourceCache != null) {
+                try {
+                    datasourceCache.put(config);
+                } catch (Exception e) {
+                    log.warn("Failed to cache datasource config for tenant '{}': {}", tenantId, e.getMessage());
+                }
             }
         } finally {
             rwLock.writeLock().unlock();

@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.tenant.ecommerce.common.api.PageResponse;
 import com.tenant.ecommerce.common.api.ResultCode;
 import com.tenant.ecommerce.common.constant.ProductStatus;
@@ -44,6 +46,12 @@ public class ProductServiceImpl implements ProductService {
     private static final long PRODUCT_CACHE_TTL = 30;
     private static final long PRODUCT_LIST_CACHE_TTL = 5;
     private static final long NULL_CACHE_TTL = 1;
+    /** Sentinel stored when a product is absent, so a cache hit can be told apart from a real value. */
+    private static final String NULL_PENETRATION_SENTINEL = "__NULL__";
+    /** ObjectMapper mirroring RedisConfig's value serializer, for converting cached maps back to VOs. */
+    private static final ObjectMapper PRODUCT_MAPPER = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     private final ProductMapper productMapper;
     private final CategoryMapper categoryMapper;
@@ -200,22 +208,28 @@ public class ProductServiceImpl implements ProductService {
     public ProductVO getProductById(Long id) {
         String cacheKey = TenantKeyHelper.buildRedisKey("product", id.toString());
 
-        // Try cache first
+        // Try cache first. The RedisTemplate value serializer (GenericJackson2JsonRedisSerializer
+        // without default typing) reads values back as LinkedHashMap, so accept both a typed
+        // ProductVO and a Map representation — otherwise a valid cache hit is misread as a miss.
         Object cached = redisTemplate.opsForValue().get(cacheKey);
-        if (cached instanceof ProductVO vo) {
-            return vo;
-        }
-
-        // Check for cached null value (cache penetration protection)
         if (cached != null) {
-            throw new BusinessException(ResultCode.NOT_FOUND, "Product not found: " + id);
+            // Cache-penetration sentinel -> product known to be absent.
+            if (NULL_PENETRATION_SENTINEL.equals(cached)) {
+                throw new BusinessException(ResultCode.NOT_FOUND, "Product not found: " + id);
+            }
+            ProductVO vo = convertToProductVO(cached);
+            if (vo != null) {
+                return vo;
+            }
+            log.warn("Cached product '{}' value is not a ProductVO ({}); falling back to DB",
+                    id, cached.getClass().getSimpleName());
         }
 
         // DB query
         Product product = productMapper.selectById(id);
         if (product == null) {
-            // Cache null value for short duration to prevent cache penetration
-            redisTemplate.opsForValue().set(cacheKey, null, NULL_CACHE_TTL, TimeUnit.MINUTES);
+            // Cache an explicit sentinel (not null) to prevent cache penetration.
+            redisTemplate.opsForValue().set(cacheKey, NULL_PENETRATION_SENTINEL, NULL_CACHE_TTL, TimeUnit.MINUTES);
             throw new BusinessException(ResultCode.NOT_FOUND, "Product not found: " + id);
         }
 
@@ -380,6 +394,18 @@ public class ProductServiceImpl implements ProductService {
             vo.setAvailableStock(inventory.getAvailableStock());
         }
         return vo;
+    }
+
+    private ProductVO convertToProductVO(Object cached) {
+        if (cached instanceof ProductVO vo) {
+            return vo;
+        }
+        try {
+            return PRODUCT_MAPPER.convertValue(cached, ProductVO.class);
+        } catch (Exception e) {
+            log.warn("Failed to deserialize cached product value: {}", e.getMessage());
+            return null;
+        }
     }
 
     /**

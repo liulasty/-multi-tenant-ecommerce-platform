@@ -133,3 +133,12 @@ Validated in `OrderServiceImpl.validateStatusTransition()` — all invalid trans
 - `com.tenant.ecommerce.order.*` — Order service
 - `com.tenant.ecommerce.user.*` — User service
 - `com.tenant.ecommerce.gateway.*` — API gateway
+
+## Validator 协作接入（与 Business Validator 对接必读）
+
+本仓库由第三方业务验收器 **Business Validator**（独立仓库 `D:\workspace-dev\node\BusinessValidator`）实跑验收，验收以运行时真实证据为准。开发/修复时必须遵循：
+
+- **协作提示词**：见 `docs/validator-collaboration/Coding-Agent协作提示词.md`（角色、接入约定、测试意图输出规范、验收反馈处理、义务清单、当前验收状态）。
+- **人工中转守则**：见 `docs/validator-collaboration/人工中转守则.md`。
+- **铁律**：Controller/DTO/路由有任何变更，必须保证 `/v3/api-docs` 与代码一致，否则验证器无法验收；涉及建表/数据源变更须交付幂等迁移脚本 + 重启说明；服务日志建议重定向到文件便于排查。
+- 验证器接入约定：网关 `:8080`、`Authorization: Bearer <JWT>`、`X-Tenant-Id`、登录成功码 `code:200`、账号 `admin/admin123`（T001 / `tenant_demo`）。

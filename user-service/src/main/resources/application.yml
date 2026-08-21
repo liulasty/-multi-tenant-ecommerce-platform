@@ -60,5 +60,8 @@ tenant:
       mq-enable: true
 
 logging:
+  file:
+    name: ../logs/${spring.application.name}.log
   level:
     com.tenant.ecommerce: debug
+    com.tenant.dynamic.ds: debug

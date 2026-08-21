@@ -55,8 +55,11 @@ springdoc:
     path: /swagger-ui.html
 
 logging:
+  file:
+    name: ../logs/${spring.application.name}.log
   level:
     com.tenant.ecommerce: debug
+    com.tenant.dynamic.ds: debug
 
 # Order-specific config
 order:

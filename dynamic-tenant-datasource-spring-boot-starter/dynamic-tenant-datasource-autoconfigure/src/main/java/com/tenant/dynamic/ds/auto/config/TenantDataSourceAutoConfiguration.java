@@ -22,6 +22,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
@@ -40,6 +41,7 @@ import javax.sql.DataSource;
 public class TenantDataSourceAutoConfiguration {
 
     @Bean
+    @Primary
     @ConditionalOnMissingBean
     public DynamicDataSource dynamicDataSource(DataSourceProperties dataSourceProperties,
                                                  DataSourceFactory dataSourceFactory,
@@ -62,6 +64,13 @@ public class TenantDataSourceAutoConfiguration {
     @ConditionalOnBean(DynamicDataSource.class)
     public ConnectionLeakDetector connectionLeakDetector(DynamicDataSource dynamicDataSource) {
         return new ConnectionLeakDetector(dynamicDataSource);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnBean(DynamicDataSource.class)
+    public TenantDatasourceInitializer tenantDatasourceInitializer(DynamicDataSource dynamicDataSource) {
+        return new TenantDatasourceInitializer(dynamicDataSource);
     }
 
     @Bean

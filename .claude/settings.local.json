@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-NetTCPConnection *)",
+      "Bash(tail -5 ba1vk512j.output)",
+      "Bash(tail -5 bdtpkuy0f.output)",
+      "Bash(tail -5 b16ustfn4.output)",
+      "Bash(docker exec *)",
+      "Bash(awk '{print $1}')",
+      "PowerShell(Get-CimInstance *)",
+      "PowerShell(mvn clean *)",
+      "PowerShell(Test-Path *)",
+      "Bash(curl -s --max-time 10 -H \"X-Tenant-Id: T001\" -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:8082/api/products/2004)",
+      "Bash(curl -s --max-time 10 -H \"X-Tenant-Id: T002\" -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:8082/api/products/2004)",
+      "Bash(curl -s --max-time 10 -H \"X-Tenant-Id: T001\" -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:8082/api/products/2001)",
+      "Bash(curl -s --max-time 10 -H \"Content-Type: application/json\" -H \"X-Tenant-Id: T001\" -X POST http://localhost:8080/api/auth/login -d '{\"username\":\"admin\",\"password\":\"admin123\"}')",
+      "PowerShell(mvn *)",
+      "Bash(curl -s --max-time 10 -H \"X-Tenant-Id: T001\" -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:8082/api/products/1002)",
+      "Bash(curl -s --max-time 10 -H \"X-Tenant-Id: T001\" -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:8082/api/products/999999)",
+      "Bash(curl -s --max-time 10 -H \"X-Tenant-Id: T001\" http://localhost:8082/api/products/2001)"
+    ]
+  }
+}
